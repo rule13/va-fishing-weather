@@ -8,9 +8,17 @@ import {
 } from '../lib/weather';
 import lakeAnnaImg from '../lib/lake-anna.webp';
 import smlImg from '../lib/smith-mtn-lake.jpg';
+import jamesRiverImg from '../lib/james-river.jpg';
+import lakeGastonImg from '../lib/lake-gaston.jpg';
+import buggsIslandImg from '../lib/buggs-island.jpg';
+import theChickImg from '../lib/the-chick.jpg';
 
 const LAKE_ANNA = { lat: 37.87, lon: -77.83, name: 'Lake Anna' };
 const SML = { lat: 37.079625, lon: -79.610993, name: 'Smith Mountain Lake' };
+const JAMES_RIVER = { lat: 37.410, lon: -77.368, name: 'James River (Osborne Landing)' };
+const LAKE_GASTON = { lat: 36.5694, lon: -77.8681, name: 'Lake Gaston (Pea Hill Creek)' };
+const BUGGS_ISLAND = { lat: 36.626101, lon: -78.524101, name: 'Kerr Lake (Buggs Island)' };
+const THE_CHICK = { lat: 37.2683, lon: -76.8782, name: 'The Chick (Riverfront Park)' };
 
 async function reverseGeocode(lat: number, lon: number): Promise<string> {
   try {
@@ -24,7 +32,7 @@ async function reverseGeocode(lat: number, lon: number): Promise<string> {
   }
 }
 
-type LocationSource = 'lake-anna' | 'sml' | 'current';
+type LocationSource = 'lake-anna' | 'sml' | 'james-river' | 'lake-gaston' | 'buggs-island' | 'the-chick' | 'current';
 
 function cvtTemp(c: number) {
   return Math.round(c * 9 / 5 + 32);
@@ -150,7 +158,14 @@ export default function WeatherWidget() {
   const code = weather?.current.weather_code ?? 0;
   const { description, emoji } = getWeatherInfo(code);
   const bg = getBgGradient(code);
-  const headerImg = locationSource === 'lake-anna' ? lakeAnnaImg.src : locationSource === 'sml' ? smlImg.src : null;
+  const headerImg =
+    locationSource === 'lake-anna' ? lakeAnnaImg.src :
+    locationSource === 'sml' ? smlImg.src :
+    locationSource === 'james-river' ? jamesRiverImg.src :
+    locationSource === 'lake-gaston' ? lakeGastonImg.src :
+    locationSource === 'buggs-island' ? buggsIslandImg.src :
+    locationSource === 'the-chick' ? theChickImg.src :
+    null;
 
   // Slice hourly data starting from the current hour
   const nowIndex = weather
@@ -170,25 +185,30 @@ export default function WeatherWidget() {
         } : undefined}
       >
         {/* Location selector */}
-        <div className="flex gap-2 mb-5">
-          {[
-            { label: 'L. Anna', source: 'lake-anna' as LocationSource, onSelect: () => { setLocation(LAKE_ANNA); setLocationSource('lake-anna'); } },
-            { label: 'SML', source: 'sml' as LocationSource, onSelect: () => { setLocation(SML); setLocationSource('sml'); } },
-            { label: 'Where I am now', source: 'current' as LocationSource, onSelect: selectCurrentLocation },
-          ].map(({ label, source, onSelect }) => {
-            const active = locationSource === source;
-            return (
-              <button
-                key={label}
-                onClick={onSelect}
-                className={`flex-1 text-sm rounded-full px-4 py-1.5 transition-colors ${
-                  active ? 'bg-white/30 text-white font-medium' : 'bg-white/10 text-white/60 hover:bg-white/20'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
+        <div className="mb-5">
+          <select
+            value={locationSource ?? ''}
+            onChange={(e) => {
+              const val = e.target.value as LocationSource;
+              if (val === 'current') { selectCurrentLocation(); return; }
+              if (val === 'lake-anna') { setLocation(LAKE_ANNA); setLocationSource('lake-anna'); }
+              if (val === 'sml') { setLocation(SML); setLocationSource('sml'); }
+              if (val === 'james-river') { setLocation(JAMES_RIVER); setLocationSource('james-river'); }
+              if (val === 'lake-gaston') { setLocation(LAKE_GASTON); setLocationSource('lake-gaston'); }
+              if (val === 'buggs-island') { setLocation(BUGGS_ISLAND); setLocationSource('buggs-island'); }
+              if (val === 'the-chick') { setLocation(THE_CHICK); setLocationSource('the-chick'); }
+            }}
+            className="w-full appearance-none bg-white/15 backdrop-blur-sm text-white text-sm font-medium rounded-full px-4 py-2 pr-8 border border-white/20 focus:outline-none focus:ring-2 focus:ring-white/30 cursor-pointer"
+            style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='white' d='M6 8L1 3h10z'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 14px center' }}
+          >
+            <option value="lake-anna" className="bg-zinc-800 text-white">Lake Anna</option>
+            <option value="sml" className="bg-zinc-800 text-white">Smith Mountain Lake</option>
+            <option value="james-river" className="bg-zinc-800 text-white">James River (Osborne Landing)</option>
+            <option value="lake-gaston" className="bg-zinc-800 text-white">Lake Gaston (Pea Hill Creek)</option>
+            <option value="buggs-island" className="bg-zinc-800 text-white">Kerr Lake (Buggs Island)</option>
+            <option value="the-chick" className="bg-zinc-800 text-white">The Chick (Riverfront Park)</option>
+            <option value="current" className="bg-zinc-800 text-white">Where I am now</option>
+          </select>
         </div>
         {geoError && (
           <p className="text-white/70 text-xs text-center -mt-3 mb-3">Location access denied</p>
