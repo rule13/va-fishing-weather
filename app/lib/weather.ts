@@ -18,6 +18,7 @@ export interface WeatherData {
     wind_direction_10m: number;
     wind_gusts_10m: number;
     precipitation: number;
+    pressure_msl: number;
   };
   hourly: {
     time: string[];
@@ -44,7 +45,7 @@ export async function fetchWeather(lat: number, lon: number): Promise<WeatherDat
   const params = new URLSearchParams({
     latitude: lat.toString(),
     longitude: lon.toString(),
-    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation',
+    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,pressure_msl',
     hourly: 'temperature_2m,weather_code,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max',
     timezone: 'auto',

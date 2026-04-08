@@ -112,6 +112,7 @@ export default function WeatherWidget() {
   const [location, setLocation] = useState<{ lat: number; lon: number; name: string } | null>(null);
   const [locationSource, setLocationSource] = useState<LocationSource | null>(null);
   const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [selectedDayIdx, setSelectedDayIdx] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -134,6 +135,7 @@ export default function WeatherWidget() {
     if (!location) return;
     setLoading(true);
     setError(null);
+    setSelectedDayIdx(null);
     fetchWeather(location.lat, location.lon)
       .then(setWeather)
       .catch(() => setError('Could not load weather data. Please try again.'))
@@ -167,11 +169,14 @@ export default function WeatherWidget() {
     locationSource === 'the-chick' ? theChickImg.src :
     null;
 
-  // Slice hourly data starting from the current hour
+  // Slice hourly data starting from the current hour (or start of a selected day)
   const nowIndex = weather
-    ? Math.max(0, weather.hourly.time.findIndex(t => new Date(t) >= new Date(weather.current.time)))
+    ? Math.max(0, weather.hourly.time.findIndex(t => new Date(t) > new Date(weather.current.time)) - 1)
     : 0;
-  const hourlyWindow = weather ? weather.hourly.time.slice(nowIndex, nowIndex + 24) : [];
+  const hourlyStartIndex = weather && selectedDayIdx !== null
+    ? Math.max(0, weather.hourly.time.findIndex(t => t.startsWith(weather.daily.time[selectedDayIdx])))
+    : nowIndex;
+  const hourlyWindow = weather ? weather.hourly.time.slice(hourlyStartIndex, hourlyStartIndex + 24) : [];
 
   return (
     <div className="w-full max-w-sm mx-auto flex flex-col gap-0 rounded-3xl overflow-hidden shadow-2xl font-sans">
@@ -227,11 +232,15 @@ export default function WeatherWidget() {
             <div>
               <p className="text-white/80 text-sm font-medium">{location.name}</p>
               <p className="text-7xl font-thin mt-1 leading-none">{fmtTemp(weather.current.temperature_2m)}</p>
+              <p className="text-white/60 text-xs mt-1">
+                H: {fmtTemp(weather.daily.temperature_2m_max[0])} &nbsp; L: {fmtTemp(weather.daily.temperature_2m_min[0])}
+              </p>
               <p className="text-white/80 text-sm mt-2">{emoji} {description}</p>
             </div>
             <div className="flex gap-4 mt-3 text-white/70 text-xs">
-              <span>Feels like {fmtTemp(weather.current.apparent_temperature)}°F</span>
+              <span>Feels like {fmtTemp(weather.current.apparent_temperature)}F</span>
               <span>Humidity {weather.current.relative_humidity_2m}%</span>
+              <span>{Math.round(weather.current.pressure_msl)} hPa</span>
             </div>
             {(() => {
               const today = todayIso();
@@ -260,11 +269,20 @@ export default function WeatherWidget() {
         <>
           {/* Hourly forecast */}
           <div className="bg-white dark:bg-zinc-900 px-4 py-4 border-b border-zinc-100 dark:border-zinc-800">
-            <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3 px-2">Hourly</p>
+            <div className="flex items-center justify-between mb-3 px-2">
+              <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+                {selectedDayIdx === null ? 'Hourly' : fmtDay(weather.daily.time[selectedDayIdx])}
+              </p>
+              {selectedDayIdx !== null && (
+                <button onClick={() => setSelectedDayIdx(null)} className="text-xs text-blue-400 hover:text-blue-500">
+                  Back to today
+                </button>
+              )}
+            </div>
             <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-hide">
               {hourlyWindow.map((time, i) => {
-                const idx = nowIndex + i;
-                const tempC = weather.hourly.temperature_2m[idx];
+                const idx = hourlyStartIndex + i;
+                const tempC = i === 0 && selectedDayIdx === null ? weather.current.temperature_2m : weather.hourly.temperature_2m[idx];
                 const wCode = weather.hourly.weather_code[idx];
                 const precipProb = weather.hourly.precipitation_probability[idx];
                 const precipMm = weather.hourly.precipitation[idx];
@@ -276,7 +294,7 @@ export default function WeatherWidget() {
                     key={time}
                     className="flex flex-col items-center gap-1 min-w-[72px] rounded-xl px-2 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
                   >
-                    <span className="text-xs text-zinc-400">{i === 0 ? 'Now' : fmtHour(time)}</span>
+                    <span className="text-xs text-zinc-400">{i === 0 && selectedDayIdx === null ? 'Now' : fmtHour(time)}</span>
                     <span className="text-lg">{wEmoji}</span>
                     <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200">{fmtTemp(tempC)}</span>
                     <span className="text-xs text-blue-400">
@@ -308,11 +326,15 @@ export default function WeatherWidget() {
                 const absDiff = Math.abs(moonDiff);
                 const isFullMoon = absDiff < 0.75;
                 const moonOpacity = absDiff <= 3 ? Math.max(0, 0.22 - absDiff * 0.06) : 0;
+                const isSelected = selectedDayIdx === i;
                 return (
                   <div
                     key={date}
-                    className="flex items-center py-2.5 gap-3"
-                    style={moonOpacity > 0 ? { backgroundColor: `rgba(251, 191, 36, ${moonOpacity})` } : undefined}
+                    onClick={() => setSelectedDayIdx(isSelected ? null : i)}
+                    className="flex items-center py-2.5 gap-3 rounded-lg px-1 -mx-1 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+                    style={isSelected
+                      ? { backgroundColor: 'rgba(59,130,246,0.08)' }
+                      : moonOpacity > 0 ? { backgroundColor: `rgba(251, 191, 36, ${moonOpacity})` } : undefined}
                   >
                     <span className="text-sm text-zinc-500 dark:text-zinc-400 w-24 shrink-0">{fmtDay(date)}</span>
                     <span className="text-xl w-7 text-center">{isFullMoon ? '🌕' : wEmoji}</span>
